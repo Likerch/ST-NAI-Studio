@@ -37,6 +37,7 @@ import { novelAiText } from '../../transport';
 import type { PromptInterpreter } from '../generation/pipeline';
 import { tagIndex } from '../prompt-tools/tag-db';
 import { sha256Hex } from '../vibes/vibe-library';
+import { withReasoningOff } from './effort';
 
 export type InterpretBackend = 'main' | 'profile' | 'novelai';
 
@@ -73,15 +74,17 @@ async function callProfile(text: string): Promise<unknown> {
     const profile = service.getProfile(id);
     const chat = service.validateProfile(profile).selected === 'openai';
     const result = chat
-        ? await service.sendRequest(
-              id,
-              [
-                  { role: 'system', content: interpretMessages(text, glossary).system },
-                  { role: 'user', content: text },
-              ],
-              500,
-              { stream: false, extractData: true, includePreset: false },
-              { json_schema: INTERPRET_SCHEMA },
+        ? await withReasoningOff(profile, (extra) =>
+              service.sendRequest(
+                  id,
+                  [
+                      { role: 'system', content: interpretMessages(text, glossary).system },
+                      { role: 'user', content: text },
+                  ],
+                  500,
+                  { stream: false, extractData: true, includePreset: false },
+                  { json_schema: INTERPRET_SCHEMA, ...extra },
+              ),
           )
         : await service.sendRequest(
               id,

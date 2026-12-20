@@ -15396,6 +15396,61 @@ function registerInlineCommands(pipeline, service) {
 	log.info("inline image commands registered");
 }
 //#endregion
+//#region src/features/language/effort.ts
+var LADDER = [
+	"none",
+	"low",
+	null
+];
+var accepted = /* @__PURE__ */ new Map();
+/** Nanovia's connections are Custom profiles too, but Nanovia maps reasoning itself (NANOVIA_API v1). */
+function nanoviaDescribes(id) {
+	const api = globalThis["NANOVIA_API"];
+	if (!api || typeof api !== "object") return false;
+	const { version, describeProfile } = api;
+	if (version !== 1 || typeof describeProfile !== "function") return false;
+	try {
+		return describeProfile.call(api, id) != null;
+	} catch {
+		return false;
+	}
+}
+function isPlainCustomProfile(profile) {
+	if (!profile || profile.api !== "custom") return false;
+	return !(typeof profile.id === "string" && nanoviaDescribes(profile.id));
+}
+/** SillyTavern passes on only the status text; the Connection Manager wraps it once more (cause). */
+function isBadRequest(error) {
+	let current = error;
+	for (let depth = 0; depth < 5 && current !== null && current !== void 0; depth++) {
+		const text = typeof current === "string" ? current : String(current.error?.message ?? current.message ?? "");
+		if (/^bad request$/i.test(text.trim()) || /reasoning\b.*\b(mandatory|cannot be disabled|always)/i.test(text)) return true;
+		if (typeof current !== "object") break;
+		current = current.cause;
+	}
+	return false;
+}
+/**
+* Sends through `send`, adding the effort for a plain Custom profile (see above). `send` gets the extra override
+* fields to merge into its overridePayload ({} for any other profile, and for the last step of the ladder).
+*/
+async function withReasoningOff(profile, send) {
+	if (!isPlainCustomProfile(profile)) return await send({});
+	const key = `${String(profile?.id ?? "")}\u0000${String(profile?.model ?? "")}`;
+	let step = Math.min(accepted.get(key) ?? 0, LADDER.length - 1);
+	for (;;) {
+		const effort = LADDER[step];
+		try {
+			const result = await send(effort ? { custom_include_body: `reasoning_effort: ${effort}` } : {});
+			accepted.set(key, step);
+			return result;
+		} catch (error) {
+			if (step >= LADDER.length - 1 || !isBadRequest(error)) throw error;
+			step += 1;
+		}
+	}
+}
+//#endregion
 //#region src/features/language/llm.ts
 var asText = (value) => typeof value === "string" ? value : value && typeof value === "object" && "content" in value ? asText(value.content) : value === void 0 || value === null ? "" : JSON.stringify(value);
 async function viaMain(req) {
@@ -15420,8 +15475,9 @@ async function viaProfile(req) {
 	const service = ctx().ConnectionManagerRequestService;
 	const id = settings().language.profileId;
 	if (!id) throw new NaiError("translation-failed", "none", { message: "no connection profile selected" });
-	const chat = service.validateProfile(service.getProfile(id)).selected === "openai";
-	const text = asText(chat ? await service.sendRequest(id, [{
+	const profile = service.getProfile(id);
+	const chat = service.validateProfile(profile).selected === "openai";
+	const text = asText(chat ? await withReasoningOff(profile, (extra) => service.sendRequest(id, [{
 		role: "system",
 		content: req.system
 	}, {
@@ -15431,7 +15487,10 @@ async function viaProfile(req) {
 		stream: false,
 		extractData: true,
 		includePreset: false
-	}, req.schema ? { json_schema: req.schema } : {}) : await service.sendRequest(id, `${req.system}\n\n${req.user}\n{`, req.maxTokens, {
+	}, {
+		...req.schema ? { json_schema: req.schema } : {},
+		...extra
+	})) : await service.sendRequest(id, `${req.system}\n\n${req.user}\n{`, req.maxTokens, {
 		stream: false,
 		extractData: true,
 		includePreset: true,
@@ -15840,7 +15899,7 @@ async function callProfile(text) {
 	if (!id) throw new NaiError("translation-failed", "none", { message: "no connection profile selected" });
 	const glossary = settings().translate.glossary;
 	const profile = service.getProfile(id);
-	const result = service.validateProfile(profile).selected === "openai" ? await service.sendRequest(id, [{
+	const result = service.validateProfile(profile).selected === "openai" ? await withReasoningOff(profile, (extra) => service.sendRequest(id, [{
 		role: "system",
 		content: interpretMessages(text, glossary).system
 	}, {
@@ -15850,7 +15909,10 @@ async function callProfile(text) {
 		stream: false,
 		extractData: true,
 		includePreset: false
-	}, { json_schema: INTERPRET_SCHEMA }) : await service.sendRequest(id, `${interpretCompletion(text, glossary)}\n${COMPLETION_INTERPRET_PREFILL}`, 250, {
+	}, {
+		json_schema: INTERPRET_SCHEMA,
+		...extra
+	})) : await service.sendRequest(id, `${interpretCompletion(text, glossary)}\n${COMPLETION_INTERPRET_PREFILL}`, 250, {
 		stream: false,
 		extractData: true,
 		includePreset: true,
@@ -20576,7 +20638,7 @@ var ComicService = class {
 };
 //#endregion
 //#region package.json
-var version = "0.16.0";
+var version = "0.16.1";
 //#endregion
 //#region src/features/settings-io/settings-io.ts
 async function exportSettingsFile(includeImages) {

@@ -5,6 +5,7 @@ import { ctx, requestHeaders } from '../../core/context';
 import { NaiError } from '../../core/errors';
 import { settings } from '../../core/settings';
 import { novelAiText } from '../../transport';
+import { withReasoningOff } from './effort';
 
 export interface LlmRequest {
     system: string;
@@ -50,17 +51,20 @@ async function viaProfile(req: LlmRequest): Promise<string> {
     const service = ctx().ConnectionManagerRequestService;
     const id = settings().language.profileId;
     if (!id) throw new NaiError('translation-failed', 'none', { message: 'no connection profile selected' });
-    const chat = service.validateProfile(service.getProfile(id)).selected === 'openai';
+    const profile = service.getProfile(id);
+    const chat = service.validateProfile(profile).selected === 'openai';
     const result = chat
-        ? await service.sendRequest(
-              id,
-              [
-                  { role: 'system', content: req.system },
-                  { role: 'user', content: req.user },
-              ],
-              req.maxTokens,
-              { stream: false, extractData: true, includePreset: false },
-              req.schema ? { json_schema: req.schema } : {},
+        ? await withReasoningOff(profile, (extra) =>
+              service.sendRequest(
+                  id,
+                  [
+                      { role: 'system', content: req.system },
+                      { role: 'user', content: req.user },
+                  ],
+                  req.maxTokens,
+                  { stream: false, extractData: true, includePreset: false },
+                  { ...(req.schema ? { json_schema: req.schema } : {}), ...extra },
+              ),
           )
         : await service.sendRequest(id, `${req.system}\n\n${req.user}\n{`, req.maxTokens, {
               stream: false,

@@ -275,7 +275,7 @@ type Outfit = { name: string; tags: string; looks?: string[] };
 - **Events.**
   - `passportsSaved` `{ ids, scope, avatar?, persona?, personaKey? }` follows every passport save, including the ones made in NAI Studio's own UI. Since 0.15 a persona save also says which persona: `personaKey`, its avatar file key.
   - `imageReady` `{ messageIndex, kind, passportIds }` follows every image attached to a message once the chat is saved.
-  - `requestFailed` `{ request: 'passport' | 'background', name, code, message }` (0.12) follows a `generatePassport` / `generateBackground` call that resolved `null`; `code` is NAI Studio's error code (`free-only-blocked`, `aborted` when the user declined the cost, …).
+  - `requestFailed` `{ request: 'passport' | 'background', name, code, message }` (0.12) follows a `generatePassport` / `generateBackground` call that resolved `null`; `code` is NAI Studio's error code (`free-only-blocked`, `aborted` when the user declined the cost, `passport-failed` when the language model gave no usable passport, …).
   - `passportExcludedChanged` `{ id, excluded }` (0.14) follows a change of a passport's exclusion in the current chat (the API or NAI Studio's passport dialog); a call that changes nothing sends nothing.
 - **Excluded passports** (0.14, `features` has `excludePassport`).
   - `setPassportExcluded(id, true)` switches a passport off in the current chat only: a flag `excluded` in the chat's overrides (`chat_metadata.nai_studio.passports.overrides[id]`), the card is not touched; `false` brings it back. Any passport of the chat's cards, the persona, the chat itself, or a passport provider's (by id). Rejects without a chat.

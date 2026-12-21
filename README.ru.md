@@ -316,7 +316,7 @@ type Outfit = { name: string; tags: string; looks?: string[] };
 - `imageReady` — `{ messageIndex, kind, passportIds }`. Приходит после того, как картинка добавлена в сообщение и чат сохранён.
   - `kind`: `message` — новое сообщение, `inline` — вставка в сообщение, `marker` — картинка метки в ответе, `swipe` — новый свайп, `tool` — результат инструмента.
   - `passportIds` — паспорта, нарисованные в сцене.
-- `requestFailed` (0.12) — `{ request: 'passport' | 'background', name, code, message }`. Приходит, когда `generatePassport` или `generateBackground` вернул `null`; `code` — код ошибки NAI Studio (`free-only-blocked` — режим «только бесплатные» не дал потратить Anlas, `aborted` — пользователь отказался от траты, …), `message` — текст, который видел пользователь.
+- `requestFailed` (0.12) — `{ request: 'passport' | 'background', name, code, message }`. Приходит, когда `generatePassport` или `generateBackground` вернул `null`; `code` — код ошибки NAI Studio (`free-only-blocked` — режим «только бесплатные» не дал потратить Anlas, `aborted` — пользователь отказался от траты, `passport-failed` — языковая модель не дала пригодного паспорта, …), `message` — текст, который видел пользователь.
 
 **Поставщики сцены.** `registerSceneProvider` возвращает функцию отмены регистрации; поставщик с тем же `id` заменяет прежнего.
 

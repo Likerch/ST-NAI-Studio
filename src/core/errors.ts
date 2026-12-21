@@ -43,6 +43,7 @@ export type NaiErrorCode =
     | 'image-load-failed'
     | 'feature-unavailable'
     | 'translation-failed'
+    | 'passport-failed'
     | 'import-failed'
     | 'unknown';
 

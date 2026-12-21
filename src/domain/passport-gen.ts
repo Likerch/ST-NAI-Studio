@@ -26,21 +26,28 @@ const LIMITS = { description: 6000, personality: 1500, scenario: 1500, firstMess
 
 const FIELDS = ['base', 'hair', 'eyes', 'body', 'skin', 'clothing', 'accessories'] as const;
 
+/**
+ * What breaks a JSON answer on the way (0.16.2): a height with a bare inch mark ends the string early, and so does any
+ * other double quote inside a value. Danbooru has no tag for a measure anyway.
+ */
+const VALUE_RULE =
+    'Height and sizes are tags (tall, petite, large breasts), never numbers with units (feet, inches, cm). Never put a double quote character inside a value.';
+
 const SYSTEM_CARD = [
     'You read a roleplay character card and write visual "passports" for an image generator (NovelAI, Danbooru tags).',
-    'Answer only with JSON: {"passports": [...]}, one entry per thing that can be drawn:',
+    'Answer only with JSON: {"passports": [...]}, one entry per thing that can be drawn. Every entry is an object that starts with "kind" and "name", then its fields: {"kind": "location", "name": "<its name>", "aliases": [], "tags": "<tags>"}.',
     '- kind "character": every person or creature whose appearance the text describes (the main character and the others). Fields: name, aliases (short names, nicknames, and the name written in Cyrillic as a Russian text would spell it), base (count tag and what they are: "1girl, elf, adult", "1boy, demon", "1other, slime girl"), hair, eyes, body (build, height, figure, notable features), skin, clothing (usual outfit), accessories, outfits (other named outfits as {"name","tags"}), nsfw (explicit body details only if the text gives them), negative (what must never be drawn for them).',
-    '- kind "world": the setting as a whole (era, technology, magic, overall look) in "tags".',
-    '- kind "location": a recurring named place, how it looks, in "tags".',
-    '- kind "scenario": only when the card is a scenario or a narrator rather than one character; the visual tags of the situation in "tags".',
-    '- kind "object": an important item or vehicle, how it looks, in "tags".',
-    'Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. Keep names as written in the card. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits".',
+    '- kind "world": the setting as a whole. Fields: name (of the world or the setting; the card name when it has none), tags (era, technology, magic, overall look).',
+    '- kind "location": a recurring named place. Fields: name, aliases, tags (how it looks).',
+    '- kind "scenario": only when the card is a scenario or a narrator rather than one character. Fields: name, tags (the visual tags of the situation).',
+    '- kind "object": an important item or vehicle. Fields: name, aliases, tags (how it looks).',
+    `Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. Keep names as written in the card. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits". ${VALUE_RULE}`,
 ].join('\n');
 
 const SYSTEM_PERSONA = [
     "You read the description of the player's persona in a roleplay and write one visual passport for an image generator (NovelAI, Danbooru tags).",
     'Answer only with JSON: {"passports": [ one entry of kind "character" ]} with the fields name, aliases, base (count tag and what they are: "1girl, adult", "1boy, elf"), hair, eyes, body, skin, clothing, accessories, outfits ({"name","tags"}), nsfw (explicit body details only if given), negative.',
-    'Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits".',
+    `Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits". ${VALUE_RULE}`,
 ].join('\n');
 
 const SYSTEM_NPC = [
@@ -48,7 +55,7 @@ const SYSTEM_NPC = [
     'Answer only with JSON: {"passports": [ one entry of kind "character" ]} with the fields name, aliases, base (count tag and what they are: "1girl, elf, adult", "1boy, orc"), hair, eyes, body, skin, clothing (what they wear in the tracker), accessories, outfits, nsfw (explicit body details only if given), negative.',
     'Permanent features (species, body, face, hair, eyes, skin) go to their fields; temporary states (wet, wounded, blushing) are left out.',
     'The story card describes the world and other characters: take from it only what it says about this character by name, never the traits of anyone else (race, hair, clothes).',
-    'Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the texts say or clearly imply about this character, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits".',
+    `Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the texts say or clearly imply about this character, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives ("blue or grey coat"); every other outfit of the text goes to "outfits". ${VALUE_RULE}`,
 ].join('\n');
 
 /** Kinds another extension can have a passport written for (v0.12, generatePassport). */
@@ -106,7 +113,7 @@ function entrySystem(kind: EntryPassportKind, language?: string): string {
         character
             ? 'Permanent features go to their fields; temporary states (wet, wounded, blushing) are left out. Explicit anatomy (genitals, nipples, the penis of a futanari) goes only to "nsfw"; a futanari is "1girl" in base and "futanari, penis" in nsfw. clothing is ONE default outfit (what they wear most): one item per body part, one colour per item, never alternatives; every other outfit of the text goes to "outfits".'
             : 'Only what can be seen in a still picture: no names, history, sounds or smells.',
-        'Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome).',
+        `Rules: English Danbooru tags, lowercase, comma separated, spaces instead of underscores. Only what the text says or clearly implies, never invent (a species or race only when the text names it, never from a name, a title or the setting); leave a field empty when unknown. No quality, art style or colour palette tags (pastel colors, vibrant colors, muted colors, monochrome). ${VALUE_RULE}`,
     ].join('\n');
 }
 
@@ -234,30 +241,104 @@ const asText = (value: unknown): string =>
 const STYLE_TAG =
     /^(?:(?:pastel|vibrant|muted|vivid|bright|dark|soft|warm|cool|earth|neutral|light) colou?rs?|colou?rful|monochrome|limited palette|masterpiece|best quality|high quality|amazing quality|very aesthetic|absurdres|highres)$/i;
 
-/** Danbooru tags as NovelAI reads them: spaces, not underscores; duplicates and style words dropped. */
+/** A measure the text gave (5'7, 170 cm, 120 lbs, 5 ft 7 in): Danbooru has no tag for it (0.16.2). */
+const MEASURE_TAG =
+    /^\d+(?:[.,]\d+)?\s*(?:'\s*\d{0,2}\s*"?|(?:cm|mm|m|kg|lbs?|pounds?|ft|feet|foot|in|inch|inches)\b.*)$/i;
+
+/** Danbooru tags as NovelAI reads them: spaces, not underscores; duplicates, style words and measures dropped. */
 function tags(value: unknown): string {
     return joinTags(
         splitTags(asText(value).replace(/_/g, ' '))
-            .filter((tag) => !STYLE_TAG.test(tag))
+            .filter((tag) => !STYLE_TAG.test(tag) && !MEASURE_TAG.test(tag))
             .join(', '),
     );
 }
 
+/** The list of an answer: `{"passports": [...]}` or a bare array; null when it is neither. */
+function listOf(data: unknown): unknown[] | null {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object' && Array.isArray((data as { passports?: unknown }).passports)) {
+        return (data as { passports: unknown[] }).passports;
+    }
+    return null;
+}
+
+/**
+ * Two ways a model breaks the JSON of a passport answer (seen with DeepSeek V4.1 Flash, 0.16.2), mended: a kind written
+ * as a key (`{"kind": "world": "..."}`; what follows is the name, or the tags when it is a list) and a height with a
+ * bare inch mark (`"5'7", hourglass figure"`), which ends the string early. Meant for an answer that does not parse.
+ */
+export function repairPassportJson(text: string): string {
+    return text
+        .replace(/"kind"\s*:\s*"(\w+)"\s*:\s*"(name|aliases|tags)"\s*:/g, '"kind": "$1", "$2":')
+        .replace(
+            /"kind"\s*:\s*"(\w+)"\s*:\s*"([^"]*)"/g,
+            (_match, kind: string, value: string) =>
+                `"kind": "${kind}", "${value.includes(',') ? 'tags' : 'name'}": "${value}"`,
+        )
+        .replace(/(\d)'(\d{1,2})"\s*,\s*"(?![^",]*"\s*:)/g, "$1'$2, ")
+        .replace(/(\d)'(\d{1,2})"(?=\s*,\s*[^\s"])/g, "$1'$2");
+}
+
+/**
+ * The entries of an answer that does not parse as a whole, one by one: each top-level `{...}` of its list (braces
+ * counted, since a broken string cannot be trusted), read alone and mended when needed. A broken entry is lost, not the
+ * answer.
+ */
+function salvageEntries(text: string): unknown[] {
+    const key = text.indexOf('"passports"');
+    const open = key >= 0 ? text.indexOf('[', key) : -1;
+    const entries: unknown[] = [];
+    let depth = 0;
+    let start = -1;
+    for (let i = open >= 0 ? open + 1 : 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '{') {
+            if (depth === 0) start = i;
+            depth++;
+        } else if (char === '}' && depth > 0) {
+            depth--;
+            if (depth === 0) {
+                const piece = text.slice(start, i + 1);
+                const entry = parseOrNull(piece) ?? parseOrNull(repairPassportJson(piece));
+                if (entry && typeof entry === 'object' && !Array.isArray(entry)) entries.push(entry);
+            }
+        }
+    }
+    return entries;
+}
+
+function parseOrNull(text: string): unknown {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The entries of a passport answer (text or parsed JSON): the whole answer, else the mended one, else what can be
+ * read of it entry by entry; null when nothing reads.
+ */
+export function passportEntries(raw: unknown): unknown[] | null {
+    if (typeof raw !== 'string') return listOf(raw);
+    const whole = listOf(extractJson(raw)) ?? listOf(extractJson(repairPassportJson(raw)));
+    if (whole) return whole;
+    const pieces = salvageEntries(raw.replace(/```(?:json)?/gi, ''));
+    return pieces.length ? pieces : null;
+}
+
 /**
  * Passports from the answer; entries without a name or anything visual are dropped. An entry without a
- * known kind is `defaultKind`; the fallback name goes to an unnamed entry of that kind.
+ * known kind is `defaultKind`; the fallback name goes to an unnamed entry of that kind, and to an unnamed
+ * world or scenario (one per card). A broken answer is read as far as it goes (passportEntries).
  */
 export function parseGeneratedPassports(
     raw: unknown,
     fallbackName = '',
     defaultKind: PassportKind = 'character',
 ): Passport[] {
-    const data = typeof raw === 'string' ? extractJson(raw) : raw;
-    const list = Array.isArray(data)
-        ? data
-        : data && typeof data === 'object' && Array.isArray((data as { passports?: unknown }).passports)
-          ? (data as { passports: unknown[] }).passports
-          : [];
+    const list = passportEntries(raw) ?? [];
     const result: Passport[] = [];
     for (const item of list) {
         if (!item || typeof item !== 'object') continue;
@@ -265,7 +346,8 @@ export function parseGeneratedPassports(
         const kind = (PASSPORT_KINDS as readonly string[]).includes(String(o.kind))
             ? (o.kind as PassportKind)
             : defaultKind;
-        const name = asText(o.name).trim() || (kind === defaultKind ? fallbackName : '');
+        const unnamed = kind === defaultKind || kind === 'world' || kind === 'scenario';
+        const name = asText(o.name).trim() || (unnamed ? fallbackName : '');
         if (!name) continue;
         const passport = defaultPassport(kind, name, newPassportId());
         passport.aliases = (Array.isArray(o.aliases) ? o.aliases.map(asText) : asText(o.aliases).split(','))

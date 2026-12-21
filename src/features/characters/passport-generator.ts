@@ -8,6 +8,7 @@ import { log } from '../../core/logger';
 import {
     PASSPORT_GEN_SCHEMA,
     parseGeneratedPassports,
+    passportEntries,
     passportGenMessages,
     sentencesNaming,
     withoutUnstatedSpecies,
@@ -29,19 +30,27 @@ async function ask(
     options: PassportGenOptions = {},
 ): Promise<Passport[]> {
     if (!source.description.trim() && !source.firstMessage?.trim()) {
-        throw new NaiError('translation-failed', 'none', { message: 'the description is empty' });
+        throw new NaiError('passport-failed', 'none', { message: 'the description is empty' });
     }
     const { system, user } = passportGenMessages(source, target, options);
-    const answer = await askLlm({
-        system,
-        user,
-        schema: PASSPORT_GEN_SCHEMA,
-        maxTokens: MAX_TOKENS[target],
-    });
-    const passports = withoutUnstatedSpecies(parseGeneratedPassports(answer, source.name, options.kind), user);
+    let answer: string;
+    try {
+        answer = await askLlm({ system, user, schema: PASSPORT_GEN_SCHEMA, maxTokens: MAX_TOKENS[target] });
+    } catch (error) {
+        // The language backend speaks of translation; here it is the passports that failed.
+        if (error instanceof NaiError && error.code === 'translation-failed') {
+            throw new NaiError('passport-failed', 'none', error.params);
+        }
+        throw error;
+    }
+    // A broken answer is read as far as it goes: one malformed entry no longer loses the others (0.16.2).
+    const entries = passportEntries(answer);
+    const passports = withoutUnstatedSpecies(parseGeneratedPassports(entries ?? [], source.name, options.kind), user);
     if (!passports.length) {
         log.warn('passport generation: no usable passports in', answer.slice(0, 300));
-        throw new NaiError('translation-failed', 'none', { message: 'the answer had no usable passports' });
+        throw new NaiError('passport-failed', 'none', {
+            message: entries ? 'the answer had no usable passports' : 'the answer was not valid JSON',
+        });
     }
     return passports;
 }
@@ -112,7 +121,7 @@ export async function generateEntryPassport(request: EntryPassportRequest): Prom
     });
     const passport = passports.find((p) => p.kind === request.kind);
     if (!passport) {
-        throw new NaiError('translation-failed', 'none', { message: `the answer had no ${request.kind} passport` });
+        throw new NaiError('passport-failed', 'none', { message: `the answer had no ${request.kind} passport` });
     }
     return named(passport, request.name);
 }
@@ -149,7 +158,7 @@ export async function generatePersonaPassportFrom(request: PersonaPassportReques
     );
     const passport = passports.find((p) => p.kind === 'character');
     if (!passport) {
-        throw new NaiError('translation-failed', 'none', { message: 'the answer had no character passport' });
+        throw new NaiError('passport-failed', 'none', { message: 'the answer had no character passport' });
     }
     return named(passport, request.name);
 }

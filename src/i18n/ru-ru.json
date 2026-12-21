@@ -896,6 +896,8 @@
   "naist.command.comicHelp": "Открывает конструктор страницы комикса (V5).",
   "naist.error.translation-failed.title": "Перевод не удался",
   "naist.error.translation-failed.text": "LLM не вернул пригодный английский промпт: {message}",
+  "naist.error.passport-failed.title": "Паспорта не получились",
+  "naist.error.passport-failed.text": "Языковая модель не дала пригодных паспортов: {message}",
   "naist.error.import-failed.title": "Импорт не удался",
   "naist.error.import-failed.text": "{reason}",
   "naist.translate.glossary": "Глоссарий",

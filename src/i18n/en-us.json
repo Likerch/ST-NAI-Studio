@@ -896,6 +896,8 @@
   "naist.command.comicHelp": "Opens the comic page builder (V5).",
   "naist.error.translation-failed.title": "Translation failed",
   "naist.error.translation-failed.text": "The LLM did not return a usable English prompt: {message}",
+  "naist.error.passport-failed.title": "Passports failed",
+  "naist.error.passport-failed.text": "The language model gave no usable passports: {message}",
   "naist.error.import-failed.title": "Import failed",
   "naist.error.import-failed.text": "{reason}",
   "naist.translate.glossary": "Glossary",

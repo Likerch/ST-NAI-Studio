@@ -439,7 +439,7 @@ describe('NAI_STUDIO_API.generatePassport (v0.12)', () => {
         expect(failed).toHaveBeenLastCalledWith({
             request: 'passport',
             name: 'Mill',
-            code: 'translation-failed',
+            code: 'passport-failed',
             message: expect.stringContaining('no location passport'),
         });
         expect(await api.generatePassport({ name: 'Mill', kind: 'world', description: '  ' })).toBeNull();
@@ -448,7 +448,12 @@ describe('NAI_STUDIO_API.generatePassport (v0.12)', () => {
             throw new NaiError('translation-failed', 'none', { message: 'no connection profile selected' });
         };
         expect(await api.generatePassport({ name: 'Mill', kind: 'object', description: 'A mill.' })).toBeNull();
-        expect(failed).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'translation-failed' }));
+        expect(failed).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                code: 'passport-failed',
+                message: expect.stringContaining('no connection profile'),
+            }),
+        );
         expect(toastr.error).not.toHaveBeenCalled();
     });
 

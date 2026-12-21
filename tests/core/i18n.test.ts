@@ -126,6 +126,7 @@ describe('source code', () => {
             'image-load-failed',
             'feature-unavailable',
             'translation-failed',
+            'passport-failed',
             'import-failed',
             'unknown',
         ];
